@@ -9,6 +9,8 @@ Fusion, cross-encoder reranking, and answers whose citations are machine-checked
 configuration is benchmarked on a public dataset with human relevance judgements, and CI fails if a change
 makes retrieval worse.
 
+**Live demo:** [ragbench-uk62.onrender.com](https://ragbench-uk62.onrender.com) (ask questions about retrieval; free tier, so the first request after idle takes ~30-60 s to wake up)
+
 ## Results: BEIR SciFact (5,183 docs, 300 queries)
 
 | Method | nDCG@10 | Recall@100 | MRR@10 | p50 latency (CPU) |
@@ -62,7 +64,7 @@ flowchart LR
 
 ## Try it
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Valgha/ragbench)
+Try the [live demo](https://ragbench-uk62.onrender.com), or deploy your own: [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Valgha/ragbench)
 deploys the Q&A demo (cited answers over a small corpus of retrieval explainers) on Render's free tier.
 
 ## API
