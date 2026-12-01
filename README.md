@@ -17,14 +17,16 @@ makes retrieval worse.
 | Dense (bge-small-en-v1.5, ONNX) | 0.720 | 0.953 | 0.685 | 19 ms |
 | **Hybrid (BM25 + dense, RRF)** | **0.733** | **0.965** | **0.702** | **21 ms** |
 | BM25 + cross-encoder rerank (top 30) | 0.689 | 0.922 | 0.659 | 4.7 s |
+| Hybrid + cross-encoder rerank (top 30) | 0.699 | 0.965 | 0.666 | 3.9 s |
 
 **What the numbers say**
 
 - **Hybrid wins.** Fusing lexical and dense rankings with RRF beats either one alone (+0.050 over BM25,
   +0.013 over dense) for about 1 ms more than dense retrieval, with no score normalisation or weight tuning.
-- **The off-the-shelf reranker barely helps here** (+0.006 over BM25) while costing ~250x the latency on CPU.
-  `ms-marco-MiniLM` was trained on web search queries; SciFact queries are scientific claims. Measuring that
-  domain gap before shipping a reranker is the point of having an evaluation harness.
+- **The off-the-shelf reranker hurts here.** It adds only +0.006 to BM25 and *lowers* hybrid from 0.733 to
+  0.699, at ~200x the latency on CPU. `ms-marco-MiniLM` was trained on web search queries; SciFact queries are
+  scientific claims. Catching that domain gap before shipping a reranker is the point of having an evaluation
+  harness, which is why the API defaults to hybrid retrieval **without** reranking.
 
 Full report: [results/scifact.md](results/scifact.md). Reproduce with
 `uv run python -m ragbench.eval.run --dataset scifact` (CPU only; embedding the corpus is slow on a laptop, but cached after the first run).
@@ -43,8 +45,8 @@ flowchart LR
     Q[Question] --> B & E
     B -->|top 100| F[Reciprocal Rank Fusion]
     E -->|top 100| F
-    F -->|top 30| X[Cross-encoder<br/>reranker]
-    X -->|top k| G[Generator<br/>numbered sources]
+    F -->|top k| G[Generator<br/>numbered sources]
+    F -.->|optional, top 30| X[Cross-encoder<br/>reranker] -.-> G
     G --> V[Citation checker<br/>invalid / uncited sentences]
     V --> A[Answer + sources<br/>+ grounding score]
 ```
@@ -54,7 +56,7 @@ flowchart LR
 | Lexical | BM25, own implementation | Exact terms, identifiers and rare names; no training; ~0.4 ms/query |
 | Dense | `BAAI/bge-small-en-v1.5` via fastembed (ONNX) | Paraphrase matching; no PyTorch in the image |
 | Fusion | Reciprocal Rank Fusion, k=60 | Rank-based, so BM25 scores and cosines merge without normalisation or weight tuning |
-| Rerank | `ms-marco-MiniLM-L-6-v2` cross-encoder over the top 30 | Joint query–passage attention; depth bounds the latency cost |
+| Rerank (optional, off by default) | `ms-marco-MiniLM-L-6-v2` cross-encoder over the top 30 | Benchmarked: hurts on SciFact (domain shift), so opt-in per request |
 | Generation | Any OpenAI-compatible API, or an extractive fallback | Works offline and in CI; plug in [llm-gateway](https://github.com/Valgha/llm-gateway) for caching and fallback |
 | Grounding | Citation checker | Flags citations to sources that weren't shown and sentences with no citation |
 
@@ -84,7 +86,7 @@ curl -s localhost:8000/query -H 'Content-Type: application/json' \
   "citation_coverage": 1.0,
   "sources": [{"n": 1, "doc_id": "dense", "title": "Dense retrieval", "score": 6.41, "...": "..."}],
   "mode": "hybrid",
-  "reranked": true,
+  "reranked": false,
   "timings_ms": {"retrieval": 41.0, "generation": 0.7}
 }
 ```

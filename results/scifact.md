@@ -8,7 +8,7 @@
 | dense | 0.720 | 0.845 | 0.953 | 0.685 | 19.1 ms | 42.2 ms |
 | hybrid | **0.733** | 0.853 | 0.965 | 0.702 | 21.0 ms | 38.7 ms |
 | bm25+rerank | 0.689 | 0.808 | 0.922 | 0.659 | 4743.4 ms | 7159.8 ms |
+| hybrid+rerank | 0.699 | 0.836 | 0.965 | 0.666 | 3936.0 ms | 7436.2 ms |
 
-Index build time (this run): bm25 11.6s, dense 15929.4s
 
 Sanity check: the BEIR paper reports **0.665** nDCG@10 for Elasticsearch BM25 on scifact; this implementation's BM25 row should land close to it.

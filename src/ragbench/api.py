@@ -34,7 +34,8 @@ class QueryRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
     k: int = Field(default=5, ge=1, le=20)
     mode: Literal["bm25", "dense", "hybrid"] = "hybrid"
-    rerank: bool = True
+    # Off by default: the benchmark shows the MS MARCO reranker lowers nDCG on SciFact.
+    rerank: bool = False
 
 
 class SourceOut(BaseModel):
