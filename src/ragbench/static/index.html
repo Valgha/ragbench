@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAGBench</title>
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --text:#e6e8ee; --muted:#8a90a2; --accent:#5b8cff; --ok:#3ecf8e; --bad:#f26d6d; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.55 system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width:860px; margin:0 auto; padding:28px 16px; display:grid; gap:16px; }
+  h1 { margin:0; font-size:22px; } p.sub { margin:4px 0 0; color:var(--muted); }
+  form { display:flex; gap:8px; flex-wrap:wrap; }
+  input[type=text] { flex:1 1 320px; padding:11px 12px; border-radius:8px; border:1px solid #2a2f3a; background:#0b0d11; color:var(--text); font-size:15px; }
+  select, button { padding:10px 12px; border-radius:8px; border:1px solid #2a2f3a; background:#2a2f3a; color:var(--text); font-size:14px; }
+  button { background:var(--accent); border-color:var(--accent); font-weight:600; cursor:pointer; }
+  .panel { background:var(--panel); border-radius:12px; padding:16px; }
+  .answer { font-size:16px; }
+  .meta { color:var(--muted); font-size:13px; margin-top:8px; display:flex; gap:14px; flex-wrap:wrap; }
+  .pill { padding:2px 8px; border-radius:99px; background:#232733; }
+  .pill.ok { color:var(--ok); } .pill.bad { color:var(--bad); }
+  .src { border-top:1px solid #232733; padding:10px 0; } .src:first-child { border-top:0; }
+  .src b { color:var(--accent); } .src small { color:var(--muted); }
+  .examples button { background:#232733; border-color:#232733; font-weight:400; margin:4px 4px 0 0; }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>RAGBench</h1>
+    <p class="sub">Hybrid retrieval (BM25 + dense + reciprocal rank fusion + cross-encoder rerank) with machine-checked citations. The demo corpus is a set of short explainers on retrieval itself. <a href="https://github.com/Valgha/ragbench">Source &amp; benchmark</a></p>
+  </header>
+  <form id="ask">
+    <input id="q" type="text" placeholder="Ask a question…" autocomplete="off" required>
+    <select id="mode"><option value="hybrid">hybrid</option><option value="bm25">bm25</option><option value="dense">dense</option></select>
+    <label style="display:flex;align-items:center;gap:6px;color:var(--muted)"><input id="rerank" type="checkbox" checked> rerank</label>
+    <button>Ask</button>
+  </form>
+  <div class="examples" id="examples"></div>
+  <section class="panel" id="out" hidden>
+    <div class="answer" id="answer"></div>
+    <div class="meta" id="meta"></div>
+  </section>
+  <section class="panel" id="sources" hidden></section>
+</main>
+<script>
+const examples = ["Why can dense retrieval miss product codes?", "How do you merge BM25 and vector search results?", "Why should a RAG system abstain?", "What does the k1 parameter in BM25 control?", "What is the boiling point of mercury?"];
+const $ = (id) => document.getElementById(id);
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+examples.forEach((e) => { const b = document.createElement("button"); b.type = "button"; b.textContent = e; b.onclick = () => { $("q").value = e; ask(); }; $("examples").append(b); });
+
+async function ask(ev) {
+  ev?.preventDefault();
+  const body = { question: $("q").value, k: 4, mode: $("mode").value, rerank: $("rerank").checked };
+  $("answer").textContent = "…"; $("out").hidden = false;
+  const r = await fetch("query", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const d = await r.json();
+  if (!r.ok) { $("answer").textContent = d.detail || "Error"; return; }
+  $("answer").innerHTML = esc(d.answer).replace(/\[(\d+)\]/g, '<b>[$1]</b>');
+  const cov = d.citation_coverage === 1 ? "ok" : "bad";
+  $("meta").innerHTML = `<span class="pill ${d.abstained ? "bad" : "ok"}">${d.abstained ? "abstained" : "answered"}</span>` +
+    `<span class="pill ${cov}">citation coverage ${(d.citation_coverage * 100).toFixed(0)}%</span>` +
+    (d.invalid_citations.length ? `<span class="pill bad">invalid citations ${d.invalid_citations.join(", ")}</span>` : "") +
+    `<span>${d.mode}${d.reranked ? " + rerank" : ""}</span><span>retrieval ${d.timings_ms.retrieval} ms · generation ${d.timings_ms.generation} ms</span>`;
+  $("sources").hidden = false;
+  $("sources").innerHTML = d.sources.map((s) => `<div class="src"><b>[${s.n}]</b> ${esc(s.title)} <small>score ${s.score}</small><div>${esc(s.text)}</div></div>`).join("");
+}
+$("ask").onsubmit = ask;
+</script>
+</body>
+</html>

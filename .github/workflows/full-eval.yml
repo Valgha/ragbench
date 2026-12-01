@@ -1,0 +1,36 @@
+name: Full retrieval evaluation
+
+# Dense and hybrid retrieval need the whole corpus embedded (slow on CPU), so this runs weekly
+# and on demand rather than on every push. Embeddings are cached between runs.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * 1"
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.10.7"
+      - run: uv sync --frozen --extra dense --extra eval
+      - uses: actions/cache@v4
+        with:
+          path: |
+            data
+            /tmp/fastembed_cache
+          key: beir-scifact-dense-v1
+      - name: Evaluate and gate (nDCG@10 >= 0.67 for every method)
+        run: PYTHONPATH=src uv run python -m ragbench.eval.run --methods bm25,dense,hybrid --min-ndcg 0.67 --out /tmp/full.md
+      - name: Hybrid must beat both single retrievers
+        run: |
+          python3 - <<'EOF'
+          import re
+          rows = {m: float(v) for m, v in re.findall(r"^\| (\S+) \| \**([0-9.]+)", open("/tmp/full.md").read(), re.M)}
+          print(rows)
+          assert rows["hybrid"] >= max(rows["bm25"], rows["dense"]), "hybrid fusion regressed"
+          EOF
+      - run: cat /tmp/full.md >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,13 @@
+# One-click deploy: https://render.com/deploy?repo=https://github.com/Valgha/ragbench
+# Serves the Q&A demo over examples/corpus.jsonl with the offline extractive generator.
+# Set RAGBENCH_LLM_API_KEY (and optionally RAGBENCH_LLM_BASE_URL / RAGBENCH_LLM_MODEL) to
+# generate answers with an LLM instead.
+services:
+  - type: web
+    name: ragbench
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: RAGBENCH_PRELOAD
+        value: /app/examples/corpus.jsonl
